@@ -1,6 +1,4 @@
-# **RELATÓRIO TÉCNICO–[SLIDE](https://www.canva.com/design/DAG7BvZ5l2o/PUiCnrtA2FmGZZvW6KkyHQ/edit?utm_content=DAG7BvZ5l2o&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton)**
-
-# RELATÓRIO TÉCNICO: ANÁLISE DE SEGURANÇA (ESP32)
+# RELATÓRIO TÉCNICO: ANÁLISE DE SEGURANÇA (ESP32) [SLIDE](https://www.canva.com/design/DAG7BvZ5l2o/PUiCnrtA2FmGZZvW6KkyHQ/edit?utm_content=DAG7BvZ5l2o&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton)
 
 **Disciplina:** Segurança em IoT  
 **Módulo:** Semana 09  
@@ -63,9 +61,98 @@ Este ataque explora o **gerenciamento inseguro de memória**. O atacante sobreca
 
 ## 6. Evidências Práticas (Análise Dinâmica)
 
+Para verificar se análise foi feita corretamente, segue o registro do circuito montado
 
+<div align="center">
+
+<sup>Figura 1: Imagem do circuito montado</sup>
+
+<img src="./circuito.png" />
+
+<sup>Fonte: Material produzido pelos autores</sup>
+
+</div>
+
+### 6.1. Execução do Ataque CSRF (Prova de Conceito)
+
+Para comprovar a vulnerabilidade, foi desenvolvido e executado um *exploit* simulando um cenário real de ataque. Abaixo, o detalhamento da execução:
+
+**1. Preparação do Payload**
+Foi criado um artefato malicioso (`ataque.html`) contendo uma instrução oculta via tag de imagem (`<img>`). Esta tag foi configurada para forçar uma requisição HTTP GET ao IP do ESP32 assim que a página fosse carregada.
+
+*Código utilizado no teste:*
+```html
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Teste de Ataque CSRF</title>
+  </head>
+  <body>
+    <h1>Teste de Ataque ao ESP32</h1>
+
+    <!-- Requisição automática para ligar o GPIO 26 -->
+    <img src="http://10.128.0.146/27/on" style="display:none">
+
+  </body>
+</html>
+
+```
+
+2. **Vetor de Entrega** 
+O arquivo foi hospedado em um servidor web temporário (utilizando a ferramenta Live Server na porta 5500) para simular uma página externa acessível pela vítima.
+
+3. **Resultado da Execução** 
+Ao acessar a URL maliciosa através de um navegador na mesma rede Wi-Fi:
+
+- O navegador enviou a requisição GET /26/on automaticamente em segundo plano.
+
+- O ESP32 processou o comando sem exigir autenticação.
+
+- Confirmação: O LED conectado ao GPIO 26 foi acionado imediatamente, comprovando a falha de segurança e o sucesso da exploração.
+
+**Segue o link do vídeo do teste:** [Link](https://drive.google.com/file/d/1MvlhvnjgmYvdW690AJfzzEIKNfWEYip5/view)
+
+### 6.2. Execução do Ataque DoS (Prova de Conceito)
+
+Para validar a instabilidade do servidor web frente a múltiplas conexões, foi realizado um teste de estresse utilizando o protocolo HTTP. Abaixo, o detalhamento da execução:
+
+**1. Metodologia e Ferramentas**
+Utilizou-se o utilitário de linha de comando `curl` (em ambiente Linux/WSL) para gerar tráfego massivo. O alvo foi o endereço IP do ESP32 (`192.168.0.50`) identificado previamente na rede.
+
+**2. Script de Exploração**
+O ataque consistiu na execução de um *script* em Bash que dispara 200 requisições simultâneas em paralelo, visando saturar o *buffer* de recepção e a pilha de conexões do microcontrolador.
+
+*Comando executado:*
+```bash
+for i in $(seq 1 200); do
+  curl -s "[http://192.168.0.50/](http://192.168.0.50/)" &
+done
+wait
+```
+3. **Resultado da Execução** Durante a execução do script, observou-se o seguinte comportamento no ESP32:
+
+- Indisponibilidade Imediata: O servidor web parou de responder a acessos legítimos.
+
+- Esgotamento de Recursos: O Monitor Serial indicou falhas na alocação de memória ou timeout nas respostas.
+
+- Reinicialização: O dispositivo travou completamente e foi reiniciado automaticamente pelo Watchdog Timer (WDT), confirmando a eficácia do ataque de Negação de Serviço.
+
+**Segue o link do vídeo do teste:** [Link](https://drive.google.com/file/d/1qYsJePZqEIOGn7D92nUdgrHWHC-VXLzQ/view)
 
 ## 7. Conclusão
 A análise comprovou que o código de exemplo, embora funcional, é **inseguro**. A ausência de autenticação permite que terceiros controlem o dispositivo (Risco Alto) e a falha no tratamento de memória permite derrubar o sistema facilmente (Risco Médio).
 
-Recomenda-se a implementação de login/senha e limites no buffer de leitura para mitigar esses problemas.
+Recomenda-se a implementação de login/senha e limites de leitura para mitigar esses problemas.
+
+## 8. Contribuição dos Integrantes
+
+| Integrante | Responsabilidade |
+| :--- | :--- |
+| **Antônio** | Introdução e descrição do sistema analisado |
+| **Breno** | Slides apresentação |
+| **Diego** | Vulnerabilidades identificadas |
+| **Henrique** | Ataques identificados |
+| **Messias** | Tabela consolidada de ataques e teste |
+| **Reimar** | Montagem em protoboard e código |
+| **Yuri** | Conclusão |
