@@ -122,7 +122,7 @@ Portanto, conclui-se que a segurança deve ser tratada como parte fundamental do
 **8.Ir além**  
 Código para ataque CSRF 
 
-\`\`\`  
+```  
 \<\!DOCTYPE html\>  
 \<html\>  
   \<head\>  
@@ -137,7 +137,7 @@ Código para ataque CSRF
 
   \</body\>  
 \</html\>  
-\`\`\`
+```
 
 Antônio \- Introdução e descrição do sistema analisado  
 Breno \- Slides apresentação  
