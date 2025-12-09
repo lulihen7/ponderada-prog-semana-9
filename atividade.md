@@ -117,6 +117,8 @@ A análise realizada demonstrou que, embora o ESP32 seja uma plataforma poderosa
 
 Foram identificadas falhas críticas de autenticação, comunicação e gerenciamento de memória, permitindo ataques como **controle não autorizado** e **negação de serviço**, além do risco de **comprometimento da rede Wi-Fi**.
 
+**LINK DO VIDEO:** https://drive.google.com/drive/folders/1Kf8S9n3Gsj1P43rfGVbKle4aS_3H3azE?usp=sharing
+
 Portanto, conclui-se que a segurança deve ser tratada como parte fundamental do desenvolvimento de sistemas IoT, desde as fases iniciais do projeto.
 
 ## **8.Ir além**  
