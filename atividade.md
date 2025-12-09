@@ -1,150 +1,71 @@
 # **RELATÓRIO TÉCNICO–[SLIDE](https://www.canva.com/design/DAG7BvZ5l2o/PUiCnrtA2FmGZZvW6KkyHQ/edit?utm_content=DAG7BvZ5l2o&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton)**
 
-## **ANÁLISE DE VULNERABILIDADES EM UM SISTEMA IoT BASEADO EM ESP32**
+# RELATÓRIO TÉCNICO: ANÁLISE DE SEGURANÇA (ESP32)
 
 **Disciplina:** Segurança em IoT  
- **Módulo:** Semana 09  
- **Grupo:** Grupo 04  
- **Integrantes:** Antônio André, Breno Silva, Diego Figueiredo, Henrique Diniz, Messias Olivindo, Reimar Filho, Yuri Boczar
+**Módulo:** Semana 09  
+**Grupo:** 04  
+**Integrantes:** Antônio André, Breno Silva, Diego Figueiredo, Henrique Diniz, Messias Olivindo, Reimar Filho, Yuri Boczar.
 
-## **1\. INTRODUÇÃO**
+## 1. Introdução
+Este relatório apresenta a análise de segurança de um sistema IoT (ESP32 como servidor Web). O objetivo é identificar falhas no código, demonstrar ataques práticos e avaliar os riscos, cumprindo os requisitos da atividade da Semana 09.
 
-Com o avanço das tecnologias de Internet das Coisas (IoT), dispositivos embarcados como o ESP32 passaram a ser amplamente utilizados em aplicações de automação, monitoramento e controle remoto. Apesar das facilidades proporcionadas, a falta de mecanismos básicos de segurança nesses dispositivos pode expor sistemas inteiros a riscos significativos.
+## 2. Descrição do Sistema
+O sistema analisado é um ESP32 conectado via Wi-Fi, operando como servidor web.
+* **Funcionamento:** O usuário acessa o IP do dispositivo no navegador e utiliza botões para ligar/desligar pinos (GPIOs).
+* **Código:** Utiliza a biblioteca `WiFi.h` e processa as requisições HTTP concatenando caracteres em uma variável do tipo `String`.
 
-Este relatório tem como objetivo apresentar uma **análise de vulnerabilidades de um sistema IoT baseado em ESP32 com servidor web local**, identificar **pontos fracos no código**, descrever **dois tipos de ataques possíveis**, estimar seus **níveis de impacto e risco**, além de organizar os resultados em uma **tabela consolidada**, conforme solicitado na atividade da Semana 09\.
+## 3. Análise Estática (Pontos Fracos no Código)
+A inspeção do código revelou três vulnerabilidades principais que comprometem a segurança:
 
-## **2\. DESCRIÇÃO DO SISTEMA ANALISADO**
+1.  **Ausência de Autenticação:** O sistema não exige login ou senha. Qualquer dispositivo conectado à mesma rede Wi-Fi pode enviar comandos e controlar o ESP32.
+2.  **Comunicação sem Criptografia:** O uso do protocolo HTTP (texto puro) permite que um atacante na rede capture os dados trafegados.
+3.  **Gerenciamento Inseguro de Memória:** O código armazena a requisição inteira em uma variável `String` sem limitar o tamanho. Isso torna o sistema vulnerável a travamentos por falta de memória RAM.
 
-O sistema avaliado consiste em um **microcontrolador ESP32** conectado a uma rede Wi-Fi local, operando como um **servidor web HTTP na porta 80**. A interface web permite o controle remoto de dois pinos GPIO, responsáveis por acionar cargas (como LEDs ou relés).
+## 4. Ataques Identificados
+Com base nas falhas acima, detalhamos dois ataques possíveis e realizáveis.
 
-O usuário acessa o sistema por meio de um navegador web, digitando o endereço IP atribuído ao ESP32. A página exibida apresenta botões que enviam requisições do tipo `GET` para os endpoints configurados no código, responsáveis por ligar ou desligar os pinos.
+### 4.1. Ataque 1: Controle via Link Malicioso (CSRF)
+Este ataque explora a **falta de autenticação**. O atacante cria um link que, quando aberto pela vítima na mesma rede, envia um comando ao ESP32 sem ela saber.
 
-O código analisado utiliza a biblioteca `WiFi.h` e a classe `WiFiServer`, com leitura manual da requisição HTTP e concatenação dos dados em uma variável do tipo `String`.
+**Passo a Passo:**
+1.  O atacante cria um arquivo HTML com uma imagem oculta apontando para o comando do ESP32: `<img src="http://IP-DO-ESP32/26/on" style="display:none">`.
+2.  O atacante envia o link desse arquivo para uma pessoa que está na mesma rede Wi-Fi.
+3.  Ao abrir o link, o navegador da vítima tenta carregar a "imagem" e dispara o comando `GET /26/on`.
+4.  O ESP32 executa a ação (ex: liga o relé) automaticamente.
 
-## **3\. VULNERABILIDADES IDENTIFICADAS**
+**Análise de Risco:**
+* **Probabilidade (Média):** Fácil execução, mas depende da interação da vítima (clicar no link).
+* **Impacto (Alto):** Permite controle total do dispositivo (abrir portões, desligar máquinas) sem precisar da senha da rede.
+* **Risco Resultante: ALTO.**
 
-A análise estática do código permitiu identificar diversas fragilidades de segurança, descritas a seguir:
+### 4.2. Ataque 2: Negação de Serviço (DoS)
+Este ataque explora o **gerenciamento inseguro de memória**. O atacante sobrecarrega o ESP32 até ele travar.
 
-* **Ausência de autenticação:** o sistema não exige usuário, senha ou qualquer outro mecanismo de verificação de identidade para acesso à interface.
+**Passo a Passo:**
+1.  O atacante identifica o IP do ESP32 na rede.
+2.  Utiliza um script simples no terminal para enviar centenas de requisições simultâneas:
+    `for i in $(seq 1 200); do curl -s "http://IP-DO-ESP32/" & done`
+3.  O ESP32 tenta armazenar todos os pedidos na memória RAM (variável `String`).
+4.  A memória se esgota ou o processador não consegue responder a tempo, causando reinicialização ou travamento.
 
-* **Comunicação sem criptografia:** a comunicação ocorre via HTTP, com dados trafegando em texto puro na rede.
+**Análise de Risco:**
+* **Probabilidade (Média):** Pode ser feito por qualquer um na rede com conhecimentos básicos de terminal.
+* **Impacto (Médio):** O sistema fica indisponível temporariamente, mas volta ao normal após reiniciar.
+* **Risco Resultante: MÉDIO.**
 
-* **Leitura insegura de requisições:** a requisição HTTP é armazenada em uma variável do tipo 	 sem limite de tamanho.
+## 5. Tabela Consolidada de Riscos
 
-* **Risco de esgotamento de memória:** o uso de `String` dinâmico favorece fragmentação de memória no microcontrolador.
+| Título do Ataque | Probabilidade | Impacto | Risco |
+| :--- | :---: | :---: | :---: |
+| **1. Controle via Link Falso (CSRF)** | Média | Alto | **ALTO** |
+| **2. Travamento por Excesso de Pedidos (DoS)** | Média | Médio | **MÉDIO** |
 
-* **Credenciais de Wi-Fi embutidas no código:** o SSID e a senha da rede estão gravados diretamente no firmware.
+## 6. Evidências Práticas (Análise Dinâmica)
 
-Essas vulnerabilidades caracterizam falhas graves de segurança típicas de sistemas IoT com baixo nível de proteção.
 
-## **4\. ATAQUES IDENTIFICADOS**
 
-### **4.1 Ataque 1 — Controle não autorizado via CSRF**
+## 7. Conclusão
+A análise comprovou que o código de exemplo, embora funcional, é **inseguro**. A ausência de autenticação permite que terceiros controlem o dispositivo (Risco Alto) e a falha no tratamento de memória permite derrubar o sistema facilmente (Risco Médio).
 
-Este ataque explora a **ausência de autenticação** no servidor do ESP32. Como não há verificação de identidade, qualquer dispositivo conectado à mesma rede pode enviar requisições válidas ao servidor.
-
-Além disso, páginas externas podem disparar automaticamente comandos usando requisições do tipo `GET`, através de imagens invisíveis ou scripts, caracterizando um ataque de **Cross-Site Request Forgery (CSRF)**.
-
-Dessa forma, o atacante pode acionar os pinos do ESP32 indiretamente, fazendo com que LEDs, relés, motores ou outros dispositivos sejam ligados ou desligados sem o consentimento do usuário.
-
-* **Probabilidade:** Média
-
-* **Impacto:** Alto
-
-* **Risco:** Alto
-
-### **4.2 Ataque 2 — Negação de Serviço (DoS)**
-
-Este ataque explora o **tratamento inseguro da requisição HTTP**. O servidor acumula os dados recebidos em uma variável do tipo `String`, sem qualquer limitação de tamanho ou verificação de integridade.
-
-Um atacante pode enviar requisições propositalmente longas ou lentas, mantendo múltiplas conexões abertas ao mesmo tempo. Isso provoca:
-
-* Alto consumo de memória RAM;
-
-* Travamentos do microcontrolador;
-
-* Possíveis reinicializações automáticas.
-
-Como consequência, o dispositivo fica **indisponível para os usuários legítimos**, caracterizando um ataque de **Negação de Serviço (DoS)**.
-
-* **Probabilidade:** Baixa a Média
-
-* **Impacto:** Médio a Alto
-
-* **Risco:** Médio
-
-### **4.3 Ataque 3 — Exposição de credenciais via acesso físico**
-
-As credenciais da rede Wi-Fi estão embutidas diretamente no código-fonte do sistema. Em caso de acesso físico ao dispositivo, um atacante pode extrair o firmware e recuperar essas informações.
-
-Isso pode resultar no comprometimento total da rede local, permitindo novos ataques contra outros dispositivos conectados.
-
-* **Probabilidade:** Baixa
-
-* **Impacto:** Alto
-
-* **Risco:** Médio
-
-## **5\. TABELA CONSOLIDADA DE ATAQUES**
-
-| Título do Ataque | Impacto | Risco |
-| ----- | ----- | ----- |
-| Controle não autorizado via CSRF no ESP32 | Alto | Alto |
-| Negação de serviço por requisições HTTP maliciosas | Médio | Médio |
-| Exposição de credenciais via extração de firmware | Alto | Médio |
-
-Os ataques foram organizados em ordem decrescente de risco, do mais crítico para o menos crítico.
-
-## **6\. RECOMENDAÇÕES DE SEGURANÇA**
-
-Para mitigar os riscos identificados, recomenda-se:
-
-* Implementação de **autenticação por usuário e senha**;
-
-* Utilização de **HTTPS/TLS** para comunicação criptografada;
-
-* Definição de **limites de tamanho para requisições HTTP**;
-
-* Substituição de `String` dinâmico por **buffers fixos (`char[]`)**;
-
-* Proteção das credenciais da rede e restrição de acesso físico ao dispositivo;
-
-* Isolamento do ESP32 em uma **rede separada para IoT (VLAN)**.
-
-## **7\. CONCLUSÃO**
-
-A análise realizada demonstrou que, embora o ESP32 seja uma plataforma poderosa para aplicações de Internet das Coisas, a ausência de mecanismos básicos de segurança pode tornar o sistema altamente vulnerável a ataques.
-
-Foram identificadas falhas críticas de autenticação, comunicação e gerenciamento de memória, permitindo ataques como **controle não autorizado** e **negação de serviço**, além do risco de **comprometimento da rede Wi-Fi**.
-
-**LINK DO VIDEO:** https://drive.google.com/drive/folders/1Kf8S9n3Gsj1P43rfGVbKle4aS_3H3azE?usp=sharing
-
-Portanto, conclui-se que a segurança deve ser tratada como parte fundamental do desenvolvimento de sistemas IoT, desde as fases iniciais do projeto.
-
-## **8.Ir além**  
-Código para ataque CSRF 
-
-```  
-\<\!DOCTYPE html\>  
-\<html\>  
-  \<head\>  
-    \<meta charset="UTF-8"\>  
-    \<title\>Teste de Ataque CSRF\</title\>  
-  \</head\>  
-  \<body\>  
-    \<h1\>Teste de Ataque ao ESP32\</h1\>
-
-    \<\!-- Requisição automática para ligar o GPIO 26 \--\>  
-    \<img src="http://IP\_DO\_ESP32/26/on" style="display:none"\>
-
-  \</body\>  
-\</html\>  
-```
-
-Antônio \- Introdução e descrição do sistema analisado  
-Breno \- Slides apresentação  
-Diego \- Vulnerabilidades identificadas  
-Henrique \- Ataques identificados  
-Messias \- Tabela consolidada de ataques  
-Reimar \- Montagem e na protoboard e código  
-Yuri \- Conclusão
+Recomenda-se a implementação de login/senha e limites no buffer de leitura para mitigar esses problemas.
